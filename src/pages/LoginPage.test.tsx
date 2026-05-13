@@ -7,12 +7,11 @@ import { LoginPage } from './LoginPage'
 import { ProtectedPlaceholderPage } from './ProtectedPlaceholderPage'
 import { RequireAuth } from '../auth/RequireAuth'
 
-function renderLogin(fetcher: typeof fetch) {
+function renderAuthRoutes(fetcher: typeof fetch, initialEntry = '/login') {
   vi.stubGlobal('fetch', fetcher)
-  window.localStorage.clear()
 
   return render(
-    <MemoryRouter initialEntries={['/login']}>
+    <MemoryRouter initialEntries={[initialEntry]}>
       <AuthProvider>
         <Routes>
           <Route path="/login" element={<LoginPage />} />
@@ -21,6 +20,18 @@ function renderLogin(fetcher: typeof fetch) {
       </AuthProvider>
     </MemoryRouter>,
   )
+}
+
+function renderLogin(fetcher: typeof fetch) {
+  window.localStorage.clear()
+  return renderAuthRoutes(fetcher, '/login')
+}
+
+function expectMeRequestWithBearer(fetcher: ReturnType<typeof vi.fn>, token: string) {
+  expect(fetcher).toHaveBeenCalledWith('/api/me', expect.objectContaining({ method: 'GET' }))
+  const [, init] = fetcher.mock.calls.find(([path]) => path === '/api/me') ?? []
+  expect(init).toBeDefined()
+  expect((init?.headers as Headers).get('Authorization')).toBe(`Bearer ${token}`)
 }
 
 describe('LoginPage', () => {
@@ -65,5 +76,40 @@ describe('LoginPage', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent('用户名或密码不正确，请重试。')
     expect(screen.queryByText('INVALID_CREDENTIALS')).not.toBeInTheDocument()
+  })
+
+  it('redirects an unauthenticated deep link to the login page and clears missing-session token', async () => {
+    window.localStorage.setItem('mutica.auth.token', 'stale-token')
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 }))
+
+    renderAuthRoutes(fetcher as typeof fetch, '/app')
+
+    expect(await screen.findByRole('heading', { name: '登录' })).toBeInTheDocument()
+    expect(screen.queryByText('Hello from protected route')).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('mutica.auth.token')).toBeNull()
+    expectMeRequestWithBearer(fetcher, 'stale-token')
+  })
+
+  it('restores a refreshed protected route from /api/me when a stored token is valid', async () => {
+    window.localStorage.setItem('mutica.auth.token', 'valid-token')
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ id: '1', username: 'demo' }), { status: 200 }))
+
+    renderAuthRoutes(fetcher as typeof fetch, '/app')
+
+    expect(await screen.findByText('Hello from protected route')).toBeInTheDocument()
+    expect(screen.queryByRole('heading', { name: '登录' })).not.toBeInTheDocument()
+    expect(window.localStorage.getItem('mutica.auth.token')).toBe('valid-token')
+    expectMeRequestWithBearer(fetcher, 'valid-token')
+  })
+
+  it('clears a stale token and shows login when /api/me returns 401 on startup', async () => {
+    window.localStorage.setItem('mutica.auth.token', 'expired-token')
+    const fetcher = vi.fn(async () => new Response(JSON.stringify({ code: 'UNAUTHENTICATED' }), { status: 401 }))
+
+    renderAuthRoutes(fetcher as typeof fetch, '/app')
+
+    expect(await screen.findByRole('heading', { name: '登录' })).toBeInTheDocument()
+    expect(window.localStorage.getItem('mutica.auth.token')).toBeNull()
+    expectMeRequestWithBearer(fetcher, 'expired-token')
   })
 })
