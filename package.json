@@ -1,0 +1,21 @@
+{
+  "name": "mutica-agent-test-login",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "backend",
+    "frontend"
+  ],
+  "scripts": {
+    "seed": "npm --workspace backend run seed",
+    "dev": "concurrently -n backend,frontend -c blue,green "npm --workspace backend run dev" "npm --workspace frontend run dev"",
+    "test": "npm --workspaces run test",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.44.0",
+    "concurrently": "^8.2.2",
+    "typescript": "^5.4.5"
+  }
+}
