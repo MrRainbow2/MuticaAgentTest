@@ -51,7 +51,7 @@
 | `VALIDATION_ERROR` | 400 | `请求参数不正确` | JSON 缺字段、字段类型错误、空用户名/密码 |
 | `INVALID_CREDENTIALS` | 401 | `用户名或密码错误` | 用户名不存在或密码错误；两者响应必须完全一致 |
 | `ACCOUNT_LOCKED` | 401 | `账号已锁定，请稍后再试` | 连续 5 次失败后，`locked_until > now` |
-| `UNAUTHENTICATED` | 401 | `请先登录` | 缺少 `Authorization: Bearer <token>` |
+| `UNAUTHENTICATED` | 401 | `请先登录` | 缺少 Authorization 请求头 |
 | `TOKEN_INVALID` | 401 | `登录状态无效，请重新登录` | token 格式错误、签名错误、被篡改 |
 | `TOKEN_EXPIRED` | 401 | `登录已过期，请重新登录` | JWT `exp` 已过期 |
 | `INTERNAL_ERROR` | 500 | `系统繁忙，请稍后再试` | 未预期服务端错误；不得泄露堆栈 |
